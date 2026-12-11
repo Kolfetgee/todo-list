@@ -63,83 +63,69 @@ e2e/
 └── todo.spec.ts            # End-to-End тесты Playwright (Desktop Chrome и Mobile Pixel 7)
 ```
 
+
 ## Локальный запуск
 
-Требования: **Node.js 20+** (проверено на `v22.23.5`) и **npm**.
+Для воспроизводимой проверки используйте Node.js 24 и npm.
 
 ```bash
-# Установка зависимостей
-npm install
-
-# Установка браузера Chromium для E2E-тестов (при первом запуске)
-npx playwright install chromium
-
-# Режим разработки
+npm ci
 npm run dev
-
-# Проверка линтера
-npm run lint
-
-# Сборка production-версии (tsc -b && vite build)
-npm run build
-
-# Локальный предпросмотр собранной версии
-npm run preview
-
-# Unit и интеграционные тесты (Vitest)
-npm test
-
-# End-to-End тесты (Playwright: Desktop Chrome + Mobile Pixel 7)
-npm run test:e2e
-
-# Anti-Slop аудит
-npm run audit:unslop
 ```
 
-## Результаты тестирования
+Сервер разработки по умолчанию открывается на http://localhost:5173/. Для проверки production-сборки соберите приложение и откройте http://localhost:4173/todo-list/:
 
-Все проверки выполнены на актуальном состоянии ветки `develop`:
-
-| Проверка | Команда | Результат |
-| --- | --- | --- |
-| ESLint | `npm run lint` | Пройдено (0 ошибок, 0 предупреждений) |
-| TypeScript + Production Build | `npm run build` | Пройдено (`dist/assets/index-*.js` 74.77 kB gzip, `index-*.css` 2.55 kB gzip) |
-| Unit & Component Tests | `npm test` | Пройдено: 3 файла, 17/17 тестов (`validation.test.ts`, `storage.test.ts`, `App.test.tsx`) |
-| End-to-End Tests | `npm run test:e2e` | Пройдено: 10/10 тестов (5 Desktop Chrome + 5 Mobile Pixel 7) |
-| Мобильный интерфейс | Playwright `Pixel 7` + визуальная проверка `390×844` | Пройдено: нет горизонтального скролла, все элементы доступны |
-| Клавиатурная навигация | Unit + Playwright E2E | Пройдено: `/`, `Enter`, `Escape`, `Ctrl+Z`, `Tab`, `:focus-visible` |
-| Ошибки `localStorage` | Unit + Playwright E2E | Пройдено: повреждённый JSON, частичная порча массива, `SecurityError`, `QuotaExceededError` |
-| Безопасность ввода (XSS) | Unit + Playwright E2E | Пройдено: `<script>` и `<img onerror=...>` рендерятся строго как текст |
-
-## Отчёт Anti-Slop аудита
-
-### 1. Автоматический детектор (`unslop-anything@3.5.0`)
-Выполнена команда:
 ```bash
-npx --yes unslop-anything@3.5.0 detect --platform web src/
+npm run build
+npm run preview
 ```
-Фактический вывод:
-```text
-Dr. Unslopovich found nothing in 16 files. Suspicious, but fine.
-Static checks only. Nothing was run, profiled, or tapped. A clean scan is not a clean bill of health.
+
+Остановите сервер предпросмотра перед E2E-прогоном. Playwright запускает собственный сервер на порту 4173.
+
+```bash
+npx playwright install chromium
+npm run lint
+npm test
+npm run build
+npm run test:e2e
+npm run audit:unslop
+npm audit
 ```
-- **Замечаний детектора:** 0 (правила не отключались и не скрывались).
 
-### 2. Ручная и визуальная проверка (по методологиям `unslop-anything` и `LLM UI Smells`)
-- **Визуальный стиль:** нейтральная светлая/тёмная палитра с самостоятельным акцентом глубокого хвойного зелёного (`#0f6e5c` / `#2ba88f`) без шаблонных фиолетовых градиентов, без цветных свечений, без glassmorphism и без «второго порядка» AI-шаблона (овсяный фон + editorial serif).
-- **Иерархия контейнеров:** один уровень контейнера `.workspace` с разделителями между строками задач вместо вложенных карточек.
-- **Тексты и иконки:** прямой функциональный язык интерфейса без маркетинговых слоганов, eyebrow-меток, пульсирующих бейджей и эмодзи; использованы только 3 служебные SVG-иконки единой толщины.
-- **Анимации и доступность:** переходы заданы только по конкретным свойствам (`background-color`, `border-color`, `color`, `opacity`), присутствует `@media (prefers-reduced-motion: reduce)`, используется `text-size-adjust: 100%`.
-- **Дефект, выявленный и исправленный при визуальной проверке:** на первом мобильном скриншоте (`390×844`) текст задачи переносился под чекбокс из-за `flex: 1 1 auto` при `flex-wrap: wrap`. Исправлено на `flex: 1 1 0%` в `src/styles/app.css`, после чего повторная проверка и скриншот подтвердили корректное выравнивание чекбокса и текста в одной строке.
+## Независимая проверка AT-04
 
-## Использованные AI-инструменты
+Проверка от 11 декабря 2026 года выполнена на Windows с Node.js 24.24.0, npm 11.21.3 и Playwright Chromium.
 
-- **Antigravity (Google DeepMind)** — проектирование архитектуры, реализация кода и тестов, запуск проверок, визуальная инспекция скриншотов и подготовка документации в среде Antigravity Cloud.
-- **unslop-anything@3.5.0** — статический Anti-Slop аудит исходного кода `src/`.
+| Команда | Результат |
+| --- | --- |
+| `npm ci` | Установка прошла по lockfile |
+| `npm run lint` | Ошибок и предупреждений ESLint нет |
+| `npm test` | 19 из 19 тестов, включая две регрессии Undo |
+| `npm run build` | Сборка прошла, JS и CSS загружаются под `/todo-list/` |
+| `npm run test:e2e` | 10 из 10 тестов, Desktop Chrome и эмуляция Pixel 7 |
+| `npm run audit:unslop` | `unslop-anything@3.5.0` проверил 16 файлов, замечаний нет |
+| `npm audit` | Уязвимостей в проверенном дереве зависимостей нет |
+
+[Отчёт AT-04](docs/AT-04-review.md) содержит результаты браузерной проверки, описание дефектов и границы проверки.
+
+## GitHub Pages
+
+В репозитории используется ветка `develop`. Workflow [Verify and deploy Pages](.github/workflows/pages.yml) проверяет код при push и в PR. Публикация запускается вручную с `develop` и требует `publish=true`. Она использует артефакт из того же прогона и начинается после успешных проверок.
+
+1. Владелец проверяет результаты CI и принимает решение о слиянии ревью в `develop`. Для ручного запуска workflow должен присутствовать в ветке по умолчанию. [Документация GitHub Actions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+2. Откройте **Settings → Pages**, в **Build and deployment → Source** выберите **GitHub Actions**. [Документация GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+3. В **Settings → Environments → github-pages** разрешите деплой только с `develop`. Если нужен отдельный этап согласования, добавьте **Required reviewers**.
+4. После разрешения на публикацию откройте **Actions → Verify and deploy Pages → Run workflow**, выберите `develop` и отметьте **Publish the checked develop commit to GitHub Pages**. Проверьте SHA прогона и статус задания **deploy**.
+5. Откройте URL из задания **deploy**. Ожидаемый адрес проекта [kolfetgee.github.io/todo-list/](https://kolfetgee.github.io/todo-list/). Проверьте загрузку страницы, JS и CSS под `/todo-list/` и сохранение тестовой задачи после перезагрузки.
+
+## Использованные инструменты
+
+- **Antigravity (Google DeepMind)** указан Maker в исходном README как инструмент реализации, тестирования и документации.
+- **OpenAI Codex** использован для независимого ревью AT-04, исправлений, регрессионных тестов и подготовки релиза.
+- **unslop-anything@3.5.0** использован для статического Anti-Slop аудита. **Playwright Chromium** и **axe-core** использованы для браузерной проверки.
 
 ## Известные ограничения
 
-- Данные хранятся локально в `localStorage` конкретного браузера и не синхронизируются между устройствами (backend намеренно не используется по требованиям задания).
-- История отмены удаления (Undo) хранит только последнее действие удаления и очищается через 6 секунд или при перезагрузке страницы.
-- При большом количестве задач (сотни и более) рендерится плоский список `<ul>` без виртуализации; для типового личного списка задач этого достаточно, а при масштабировании можно добавить виртуализацию списка.
-- В окружении `npm install` были зафиксированы предупреждения `npm audit` по dev-зависимостям инструментов сборки/тестирования; в production-бандл попадают только `react` и `react-dom`.
+- Задачи и тема хранятся в `localStorage` браузера. Данные разных устройств, профилей и origin хранятся отдельно. При недоступном хранилище задачи доступны в памяти до перезагрузки.
+- Undo действует только для последнего удаления в течение 6 секунд. Перезагрузка очищает историю Undo.
+- Реальные мобильные устройства, Safari, Firefox и экранные дикторы в AT-04 не проверялись.

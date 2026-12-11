@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { MoonIcon, SunIcon } from './components/Icons';
 import { StorageAlert } from './components/StorageAlert';
 import { TodoForm } from './components/TodoForm';
@@ -13,8 +13,11 @@ function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
     return false;
   }
-  const tag = target.tagName;
-  return tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable;
+  return (
+    (target instanceof HTMLInputElement && target.type === 'text') ||
+    target instanceof HTMLTextAreaElement ||
+    target.isContentEditable
+  );
 }
 
 function getEmptyMessage(filter: FilterMode, totalCount: number): string {
@@ -51,6 +54,21 @@ export function App() {
 
   const { theme, toggleTheme } = useTheme();
   const newTodoInputRef = useRef<HTMLInputElement | null>(null);
+  const filterGroupRef = useRef<HTMLDivElement | null>(null);
+
+  const focusSelectedFilter = useCallback(() => {
+    filterGroupRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+  }, []);
+
+  const preserveTaskFocus = (action: () => void) => {
+    const activeElement = document.activeElement;
+    action();
+    window.requestAnimationFrame(() => {
+      if (activeElement && !activeElement.isConnected && document.activeElement === document.body) {
+        focusSelectedFilter();
+      }
+    });
+  };
 
   useEffect(() => {
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
@@ -98,8 +116,7 @@ export function App() {
           type="button"
           className="theme-toggle"
           onClick={toggleTheme}
-          aria-pressed={theme === 'dark'}
-          aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
+          aria-label={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
         >
           {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
           <span>{theme === 'dark' ? 'Светлая' : 'Тёмная'}</span>
@@ -115,9 +132,10 @@ export function App() {
 
         <TodoToolbar
           filter={filter}
+          filterGroupRef={filterGroupRef}
           counts={counts}
           onFilterChange={setFilter}
-          onClearCompleted={clearCompleted}
+          onClearCompleted={() => preserveTaskFocus(clearCompleted)}
         />
 
         {visibleTodos.length === 0 ? (
@@ -128,9 +146,9 @@ export function App() {
               <TodoItemRow
                 key={todo.id}
                 todo={todo}
-                onToggle={toggleTodo}
+                onToggle={(id) => preserveTaskFocus(() => toggleTodo(id))}
                 onUpdate={updateTodo}
-                onDelete={deleteTodo}
+                onDelete={(id) => preserveTaskFocus(() => deleteTodo(id))}
               />
             ))}
           </ul>
@@ -151,6 +169,7 @@ export function App() {
           snapshot={undoSnapshot}
           onUndo={undoLastDelete}
           onDismiss={dismissUndo}
+          onFocusLost={focusSelectedFilter}
         />
       )}
     </div>
