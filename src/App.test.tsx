@@ -80,7 +80,7 @@ describe('App integration', () => {
     const { unmount } = render(<App />);
 
     await user.type(screen.getByLabelText('Новая задача'), 'Сохранить состояние{Enter}');
-    await user.click(screen.getByRole('button', { name: /Включить тёмную тему/i }));
+    await user.click(screen.getByRole('button', { name: 'Тёмная тема' }));
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
 
     unmount();
@@ -117,7 +117,7 @@ describe('App integration', () => {
     await user.type(input, 'Клавиатурная задача{Enter}');
 
     // Move focus away from input, then press '/'
-    const themeBtn = screen.getByRole('button', { name: /Включить тёмную тему/i });
+    const themeBtn = screen.getByRole('button', { name: 'Тёмная тема' });
     themeBtn.focus();
     await user.keyboard('/');
     expect(input).toHaveFocus();
@@ -127,5 +127,53 @@ describe('App integration', () => {
     expect(screen.queryByText('Клавиатурная задача')).not.toBeInTheDocument();
     await user.keyboard('{Control>}z{/Control}');
     expect(screen.getByText('Клавиатурная задача')).toBeInTheDocument();
+  });
+
+  it('restores a single deletion without reverting new, edited or toggled tasks', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<App />);
+    const input = screen.getByLabelText('Новая задача');
+    await user.type(input, 'Existing{Enter}');
+    await user.type(input, 'A{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Удалить задачу «A»' }));
+    await user.type(input, 'B{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Изменить задачу «Existing»' }));
+    const edit = screen.getByLabelText('Редактировать задачу');
+    await user.clear(edit);
+    await user.type(edit, 'Edited{Enter}');
+    await user.click(screen.getByRole('checkbox', { name: 'Отметить задачу «Edited» выполненной' }));
+    await user.click(screen.getByRole('button', { name: 'Отменить' }));
+
+    unmount();
+    render(<App />);
+    expect(screen.getAllByRole('listitem').map((row) => row.querySelector('.todo-title')?.textContent))
+      .toEqual(['B', 'A', 'Edited']);
+    expect(screen.getByRole('checkbox', { name: 'Снять отметку выполнения с задачи «Edited»' }))
+      .toBeChecked();
+  });
+
+  it('restores only the cleared completed tasks in their original positions', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const input = screen.getByLabelText('Новая задача');
+    await user.type(input, 'Older{Enter}');
+    await user.type(input, 'Keep{Enter}');
+    await user.type(input, 'Newer{Enter}');
+    for (const title of ['Older', 'Newer']) {
+      await user.click(screen.getByRole('checkbox', { name: `Отметить задачу «${title}» выполненной` }));
+    }
+    await user.click(screen.getByRole('button', { name: 'Удалить выполненные' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    await user.type(input, 'Added{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Изменить задачу «Keep»' }));
+    const edit = screen.getByLabelText('Редактировать задачу');
+    await user.clear(edit);
+    await user.type(edit, 'Updated{Enter}');
+    await user.click(screen.getByRole('checkbox', { name: 'Отметить задачу «Updated» выполненной' }));
+    await user.click(screen.getByRole('button', { name: 'Отменить' }));
+
+    expect(screen.getAllByRole('listitem').map((row) => row.querySelector('.todo-title')?.textContent))
+      .toEqual(['Added', 'Newer', 'Updated', 'Older']);
+    expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(3);
   });
 });

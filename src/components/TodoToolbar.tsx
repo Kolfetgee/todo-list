@@ -1,8 +1,10 @@
+import type { Ref } from 'react';
 import type { FilterMode } from '../types/todo';
 import { formatRemainingCount } from '../utils/pluralize';
 
 interface TodoToolbarProps {
   filter: FilterMode;
+  filterGroupRef: Ref<HTMLDivElement>;
   counts: {
     all: number;
     active: number;
@@ -20,13 +22,14 @@ const FILTER_OPTIONS: { value: FilterMode; label: string }[] = [
 
 export function TodoToolbar({
   filter,
+  filterGroupRef,
   counts,
   onFilterChange,
   onClearCompleted,
 }: TodoToolbarProps) {
   return (
     <div className="todo-toolbar">
-      <div className="filter-group" role="group" aria-label="Фильтр задач">
+      <div ref={filterGroupRef} className="filter-group" role="group" aria-label="Фильтр задач">
         {FILTER_OPTIONS.map((option) => {
           const isActive = filter === option.value;
           const count = counts[option.value];

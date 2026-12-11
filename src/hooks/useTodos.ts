@@ -120,17 +120,24 @@ export function useTodos() {
   const deleteTodo = useCallback(
     (id: string) => {
       const current = todosRef.current;
-      const target = current.find((item) => item.id === id);
+      const deletedTodos: UndoSnapshot['deletedTodos'] = [];
+      const nextTodos = current.filter((todo, index) => {
+        if (todo.id !== id) {
+          return true;
+        }
+        deletedTodos.push({ todo, indexFromEnd: current.length - index - 1 });
+        return false;
+      });
+      const target = deletedTodos[0]?.todo;
       if (!target) {
         return;
       }
 
-      const nextTodos = current.filter((item) => item.id !== id);
       commitTodos(nextTodos);
       const shortTitle =
         target.title.length > 40 ? `${target.title.slice(0, 40)}…` : target.title;
       scheduleUndo({
-        previousTodos: current,
+        deletedTodos,
         description: `Задача «${shortTitle}» удалена`,
       });
     },
@@ -139,16 +146,22 @@ export function useTodos() {
 
   const clearCompleted = useCallback(() => {
     const current = todosRef.current;
-    const completedCount = current.filter((item) => item.completed).length;
-    if (completedCount === 0) {
+    const deletedTodos: UndoSnapshot['deletedTodos'] = [];
+    const nextTodos = current.filter((todo, index) => {
+      if (!todo.completed) {
+        return true;
+      }
+      deletedTodos.push({ todo, indexFromEnd: current.length - index - 1 });
+      return false;
+    });
+    if (deletedTodos.length === 0) {
       return;
     }
 
-    const nextTodos = current.filter((item) => !item.completed);
     commitTodos(nextTodos);
     scheduleUndo({
-      previousTodos: current,
-      description: formatClearedDescription(completedCount),
+      deletedTodos,
+      description: formatClearedDescription(deletedTodos.length),
     });
   }, [commitTodos, scheduleUndo]);
 
@@ -156,7 +169,23 @@ export function useTodos() {
     if (!undoSnapshot) {
       return;
     }
-    const restored = undoSnapshot.previousTodos;
+    const current = todosRef.current;
+    const { deletedTodos } = undoSnapshot;
+    const length = current.length + deletedTodos.length;
+    const restored: TodoItem[] = [];
+    let deletedIndex = 0;
+    let currentIndex = 0;
+    for (let index = 0; index < length; index += 1) {
+      const deleted = deletedTodos[deletedIndex];
+      // New tasks prepend to the list, so the distance from the end stays stable.
+      if (deleted?.indexFromEnd === length - index - 1) {
+        restored.push(deleted.todo);
+        deletedIndex += 1;
+      } else {
+        restored.push(current[currentIndex]);
+        currentIndex += 1;
+      }
+    }
     clearUndoTimer();
     setUndoSnapshot(null);
     commitTodos(restored);

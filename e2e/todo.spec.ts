@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.describe('To-Do List E2E', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/');
+    await page.goto('./');
     await page.evaluate(() => window.localStorage.clear());
     await page.reload();
   });
@@ -69,6 +69,11 @@ test.describe('To-Do List E2E', () => {
     await expect(page.getByText('Подготовить отчёт', { exact: true })).toBeHidden();
     await page.getByRole('status').getByRole('button', { name: 'Отменить' }).click();
     await expect(page.getByText('Подготовить отчёт', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: /Удалить задачу «Подготовить отчёт»/i }).click();
+    await page.reload();
+    await expect(page.getByText('Подготовить отчёт', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Проверить мобильную и десктопную верстку')).toBeVisible();
   });
 
   test('prevents XSS execution and renders payloads as literal text', async ({ page }) => {
@@ -115,7 +120,7 @@ test.describe('To-Do List E2E', () => {
 
   test('supports keyboard navigation and theme toggle persistence', async ({ page }) => {
     // Toggle dark theme
-    await page.getByRole('button', { name: /Включить тёмную тему/i }).click();
+    await page.getByRole('button', { name: 'Тёмная тема' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     await page.reload();
@@ -132,12 +137,18 @@ test.describe('To-Do List E2E', () => {
     await expect(page.getByText('Навигация с клавиатуры')).toBeVisible();
 
     // Delete and undo via Ctrl+Z
+    const selectedFilter = page.getByRole('button', { name: /^Все/i, pressed: true });
     await page
       .getByRole('button', { name: /Удалить задачу «Навигация с клавиатуры»/i })
-      .click();
+      .press('Enter');
     await expect(page.getByText('Навигация с клавиатуры', { exact: true })).toBeHidden();
+    await expect(selectedFilter).toBeFocused();
     await page.keyboard.press('Control+z');
     await expect(page.getByText('Навигация с клавиатуры', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: /Удалить задачу «Навигация с клавиатуры»/i }).press('Enter');
+    await page.getByRole('button', { name: 'Отменить' }).press('Enter');
+    await expect(selectedFilter).toBeFocused();
   });
 
   test('has no horizontal overflow on current viewport', async ({ page }) => {

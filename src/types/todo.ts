@@ -16,6 +16,6 @@ export interface StorageNotice {
 }
 
 export interface UndoSnapshot {
-  previousTodos: TodoItem[];
+  deletedTodos: { todo: TodoItem; indexFromEnd: number }[];
   description: string;
 }
